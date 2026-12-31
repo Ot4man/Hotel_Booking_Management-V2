@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BedDouble, CalendarDays, CreditCard, Download, LayoutDashboard, Plus, Users, KeyRound } from 'lucide-react'
 import { active, available, day, displayDate, money, nights, rooms, sample, updateDemoNames, type Hotel, type Stay } from './hotel'
+import { Courtyard, PropertyMetrics, RoomPlanner } from './PropertyBoard'
 import './desk.css'
+import './aurora.css'
 
 const pages = { Overview: LayoutDashboard, Reservations: CalendarDays, Rooms: BedDouble, Guests: Users, Payments: CreditCard }
 type Page = keyof typeof pages
@@ -77,8 +79,6 @@ function App(){
   const stays=[...hotel.stays].sort((a,b)=>a.start.localeCompare(b.start))
   const occupied=stays.filter(s=>s.status==='Checked in')
   const arrivals=stays.filter(s=>s.status==='Confirmed' && s.start===today)
-  const due=stays.filter(s=>!s.paidOn && s.status!=='Cancelled')
-  const payments=stays.filter(s=>s.paidOn)
   const matches=(...fields:string[])=>fields.join(' ').toLowerCase().includes(query.trim().toLowerCase())
   const visible=stays.filter(s=>matches(s.guest,s.room,s.email,s.id) && (filter==='All'||filter===s.status))
   const guests=[...new Set(stays.map(s=>s.email))].map(email=>stays.filter(s=>s.email===email))
@@ -99,16 +99,20 @@ function App(){
   function stayTable(rows:Stay[]){
     return <div className="scroll"><table><thead><tr>{['Guest','Room','Stay dates','Status','Total','Actions'].map(h=><th key={h}>{h}</th>)}</tr></thead>
       <tbody>{rows.map(s=><tr key={s.id}><td><strong>{s.guest}</strong><small>{s.id}</small></td><td>{s.room}</td><td>{displayDate(s.start)} – {displayDate(s.end)}</td>
-        <td><span className="pill">{s.status}</span></td><td>{money(s.total)}</td><td>{actions(s)}</td></tr>)}</tbody></table>{!rows.length && <p>No matching reservations.</p>}</div>
+        <td><span className="pill" data-state={s.status}>{s.status}</span></td><td>{money(s.total)}</td><td>{actions(s)}</td></tr>)}</tbody></table>{!rows.length && <p>No matching reservations.</p>}</div>
   }
   return <div className="desk"><aside><div className="identity"><KeyRound/> staylo</div><p>HOTEL AURORA</p><nav>{Object.entries(pages).map(([name,Icon])=><a key={name} aria-current={page===name?'page':undefined} href={'#'+name}><Icon size={18}/>{name}</a>)}</nav><small>Demo workspace<br/>Saved in this browser</small></aside>
     <main><header><span>Hotel Aurora &nbsp; / &nbsp; {page}</span></header>
-    <section className="heading"><div><p>FRONT DESK</p><h1>{page==='Overview'?'Property overview':page}</h1></div><div><button onClick={exportReport}><Download size={16}/>Export CSV</button> <button className="primary-button" onClick={()=>book(true)}><Plus size={16}/>New reservation</button></div></section>
+    <section className={'heading '+(page==='Overview'?'property-banner':'')}>
+      {page==='Overview' && <Courtyard/>}
+      <div><p>HOTEL AURORA · FRONT DESK</p><h1>{page==='Overview'?'Property overview':page}</h1></div>
+      <div className="commands"><button onClick={exportReport}><Download size={16}/>Export CSV</button><button className="primary-button" onClick={()=>book(true)}><Plus size={16}/>New reservation</button></div>
+    </section>
     {message && <div className="notice" role="status">{message}<button aria-label="Dismiss message" onClick={()=>tell('')}>×</button></div>}
     {page==='Overview' ? <>
-      <div className="metrics">{[['Room occupancy',Math.round(occupied.length/rooms.length*100)+'%',occupied.length+' of '+rooms.length+' rooms occupied'],['Arrivals today',arrivals.length,'Awaiting check-in'],['Outstanding balance',money(due.reduce((n,s)=>n+s.total,0)),due.length+' unpaid stays'],['Payments received',money(payments.reduce((n,s)=>n+s.total,0)),payments.length+' recorded payments']].map(([title,value,note])=><article key={title}><span>{title}</span><b>{value}</b><small>{note}</small></article>)}</div>
-      <section className="sheet"><h2>Today’s front desk</h2>{stayTable([...arrivals,...occupied])}</section>
-      <section className="sheet"><h2>Next seven days</h2><div className="week">{Array.from({length:7},(_,i)=>{const d=day(i); const n=stays.filter(s=>active(s)&&s.start<=d&&s.end>d).length;return <div key={d}><small>{displayDate(d)}</small><meter aria-label={'Reserved rooms on '+d} min={0} max={rooms.length} value={n}/><strong>{n} booked</strong></div>})}</div></section>
+      <PropertyMetrics stays={stays}/>
+      <section className="sheet"><div className="section-title"><div><p>GUEST MOVEMENTS</p><h2>Today’s front desk</h2></div><a href="#Reservations">All reservations</a></div>{stayTable([...arrivals,...occupied])}</section>
+      <RoomPlanner hotel={hotel}/>
     </> : <section className="sheet"><div className="filters"><input aria-label={'Search '+page} placeholder={'Search '+page.toLowerCase()} value={query} onChange={e=>search(e.target.value)}/>
       {page==='Reservations' && <select aria-label="Reservation status" value={filter} onChange={e=>setFilter(e.target.value)}>{['All','Confirmed','Checked in','Completed','Cancelled'].map(v=><option key={v}>{v}</option>)}</select>}</div>
       {page==='Reservations' && stayTable(visible)}
